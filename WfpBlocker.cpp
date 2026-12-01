@@ -604,6 +604,67 @@ static DWORD DeleteFilterKeysInCurrentTxn(HANDLE engine, const GUID keys[4]) {
     return ERROR_SUCCESS;
 }
 
+union CidrMaskStorage {
+    FWP_V4_ADDR_AND_MASK v4;
+    FWP_V6_ADDR_AND_MASK v6;
+};
+
+template <typename BuildConditionFn>
+static DWORD ExecuteCidrBatch(
+    const wchar_t* groupName,
+    int count,
+    LayerScope scope,
+    const GUID (&layers)[2],
+    const wchar_t* description,
+    BuildConditionFn buildCondition)
+{
+    wchar_t internalGroup[256] = {};
+    if (!BuildInternalGroupName(groupName, internalGroup, 256) || count < 0) {
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    HANDLE engine = nullptr;
+    DWORD status = (count == 0)
+        ? FwpmEngineOpen0(nullptr, RPC_C_AUTHN_WINNT, nullptr, nullptr, &engine)
+        : OpenEngineAndEnsureSubLayer(&engine);
+    if (status != ERROR_SUCCESS) return status;
+
+    status = BeginTransactionWithRetry(engine);
+    if (status == ERROR_SUCCESS) {
+        status = DeleteProviderFilters(engine, internalGroup, scope, true);
+
+        for (int i = 0; status == ERROR_SUCCESS && i < count; ++i) {
+            CidrMaskStorage storage = {};
+            FWPM_FILTER_CONDITION0 cond = {};
+            buildCondition(i, cond, storage);
+
+            for (const auto& layer : layers) {
+                FWPM_FILTER0 filter = {};
+                filter.layerKey = layer;
+                filter.subLayerKey = SUBLAYER_GUID;
+                filter.providerKey = const_cast<GUID*>(&PROVIDER_GUID);
+                filter.displayData.name = internalGroup;
+                filter.displayData.description = const_cast<wchar_t*>(description);
+                filter.flags = FWPM_FILTER_FLAG_PERSISTENT;
+                filter.action.type = FWP_ACTION_BLOCK;
+                filter.weight.type = FWP_UINT8;
+                filter.weight.uint8 = WEIGHT_BLOCK;
+                filter.numFilterConditions = 1;
+                filter.filterCondition = &cond;
+
+                status = FwpmFilterAdd0(engine, &filter, nullptr, nullptr);
+                if (status != ERROR_SUCCESS) break;
+            }
+        }
+
+        if (status == ERROR_SUCCESS) status = FwpmTransactionCommit0(engine);
+        else FwpmTransactionAbort0(engine);
+    }
+
+    FwpmEngineClose0(engine);
+    return status;
+}
+
 extern "C" {
 
 // 1. 批量禁用指定 exe 联网（单次引擎与事务提交，使用确定性 filterKey）
@@ -736,67 +797,6 @@ __declspec(dllexport) DWORD __stdcall WfpIsExeBlocked(const wchar_t* exePath, in
             return status;
         }
         status = ERROR_SUCCESS;
-    }
-
-    FwpmEngineClose0(engine);
-    return status;
-}
-
-union CidrMaskStorage {
-    FWP_V4_ADDR_AND_MASK v4;
-    FWP_V6_ADDR_AND_MASK v6;
-};
-
-template <typename BuildConditionFn>
-static DWORD ExecuteCidrBatch(
-    const wchar_t* groupName,
-    int count,
-    LayerScope scope,
-    const GUID (&layers)[2],
-    const wchar_t* description,
-    BuildConditionFn buildCondition)
-{
-    wchar_t internalGroup[256] = {};
-    if (!BuildInternalGroupName(groupName, internalGroup, 256) || count < 0) {
-        return ERROR_INVALID_PARAMETER;
-    }
-
-    HANDLE engine = nullptr;
-    DWORD status = (count == 0)
-        ? FwpmEngineOpen0(nullptr, RPC_C_AUTHN_WINNT, nullptr, nullptr, &engine)
-        : OpenEngineAndEnsureSubLayer(&engine);
-    if (status != ERROR_SUCCESS) return status;
-
-    status = BeginTransactionWithRetry(engine);
-    if (status == ERROR_SUCCESS) {
-        status = DeleteProviderFilters(engine, internalGroup, scope, true);
-
-        for (int i = 0; status == ERROR_SUCCESS && i < count; ++i) {
-            CidrMaskStorage storage = {};
-            FWPM_FILTER_CONDITION0 cond = {};
-            buildCondition(i, cond, storage);
-
-            for (const auto& layer : layers) {
-                FWPM_FILTER0 filter = {};
-                filter.layerKey = layer;
-                filter.subLayerKey = SUBLAYER_GUID;
-                filter.providerKey = const_cast<GUID*>(&PROVIDER_GUID);
-                filter.displayData.name = internalGroup;
-                filter.displayData.description = const_cast<wchar_t*>(description);
-                filter.flags = FWPM_FILTER_FLAG_PERSISTENT;
-                filter.action.type = FWP_ACTION_BLOCK;
-                filter.weight.type = FWP_UINT8;
-                filter.weight.uint8 = WEIGHT_BLOCK;
-                filter.numFilterConditions = 1;
-                filter.filterCondition = &cond;
-
-                status = FwpmFilterAdd0(engine, &filter, nullptr, nullptr);
-                if (status != ERROR_SUCCESS) break;
-            }
-        }
-
-        if (status == ERROR_SUCCESS) status = FwpmTransactionCommit0(engine);
-        else FwpmTransactionAbort0(engine);
     }
 
     FwpmEngineClose0(engine);
