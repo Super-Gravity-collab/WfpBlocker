@@ -2,6 +2,15 @@
 
 基于 Windows Filtering Platform (WFP) 的轻量级进程与 IP/CIDR 阻断动态链接库（`WfpBlocker.dll`），使用 C++ 编写，导出标准 C 接口（`__stdcall`），便于 C# 等语言通过 P/Invoke 调用。
 
+## 下载预编译 DLL
+
+无需配置本地 C++ 编译环境，可直接前往 [Releases 页面](https://github.com/Super-Gravity-collab/WfpBlocker/releases/latest) 下载最新版本的压缩包（无需登录 GitHub）：
+
+- `WfpBlocker-win-x64.zip`：适用于 64 位（x64）Windows 应用
+- `WfpBlocker-win-x86.zip`：适用于 32 位（x86）Windows 应用
+
+> 压缩包内为静态链接 MSVC 运行时（`/MT`）编译的 `WfpBlocker.dll`，仅依赖系统自带的 `fwpuclnt.dll` 与 `KERNEL32.dll`，无需额外安装 VC++ Redistributable。
+
 ## 导出函数
 
 | 函数名 | 说明 |
