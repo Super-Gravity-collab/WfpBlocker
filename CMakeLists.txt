@@ -17,7 +17,6 @@ add_library(WfpBlocker SHARED
 target_compile_definitions(WfpBlocker PRIVATE
     UNICODE
     _UNICODE
-    WIN32_LEAN_AND_MEAN
 )
 
 if(MSVC)
