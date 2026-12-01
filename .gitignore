@@ -1,0 +1,11 @@
+build/
+out/
+.vs/
+*.user
+*.suo
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+!**/testdata/*.dll

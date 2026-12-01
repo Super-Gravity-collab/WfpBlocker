@@ -1,0 +1,9 @@
+LIBRARY WfpBlocker
+EXPORTS
+    WfpBlockExe
+    WfpUnblockExe
+    WfpIsExeBlocked
+    WfpBlockIpv4CidrBatch
+    WfpBlockIpv6CidrBatch
+    WfpClearGroupRules
+    WfpClearAllRules

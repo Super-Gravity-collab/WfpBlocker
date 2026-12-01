@@ -1,0 +1,86 @@
+name: Build WfpBlocker DLL
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            cmake_arch: x64
+          - arch: x86
+            cmake_arch: Win32
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build -A ${{ matrix.cmake_arch }}
+
+      - name: Build Release DLL
+        run: |
+          cmake --build build --config Release
+
+      - name: Inspect DLL exports and dependencies
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $dumpbin = Get-ChildItem -Path "$vsPath\VC\Tools\MSVC" -Filter "dumpbin.exe" -Recurse |
+            Where-Object { $_.FullName -match "Hostx64\\x64" } |
+            Select-Object -First 1 -ExpandProperty FullName
+          if ($dumpbin) {
+            & $dumpbin /EXPORTS build\Release\WfpBlocker.dll
+            & $dumpbin /DEPENDENTS build\Release\WfpBlocker.dll
+          } else {
+            Write-Warning "dumpbin.exe not found"
+          }
+
+      - name: Stage output
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/${{ matrix.arch }} | Out-Null
+          Copy-Item build/Release/WfpBlocker.dll dist/${{ matrix.arch }}/WfpBlocker.dll
+          Compress-Archive -Path dist/${{ matrix.arch }}/WfpBlocker.dll -DestinationPath dist/WfpBlocker-win-${{ matrix.arch }}.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WfpBlocker-win-${{ matrix.arch }}
+          path: |
+            dist/${{ matrix.arch }}/WfpBlocker.dll
+            dist/WfpBlocker-win-${{ matrix.arch }}.zip
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $files = Get-ChildItem -Path artifacts -Recurse -Filter "*.zip" | ForEach-Object { $_.FullName }
+          gh release create "${{ github.ref_name }}" $files --title "${{ github.ref_name }}" --generate-notes
