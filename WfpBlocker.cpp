@@ -498,8 +498,8 @@ __declspec(dllexport) DWORD __stdcall WfpBlockIpv4CidrBatch(const wchar_t* group
                 break;
             }
 
-            // WFP FWP_V4_ADDR_MASK 要求主机字节序，不可调用 htonl
-            FWP_V4_ADDR_MASK v4Mask = {};
+            // WFP FWP_V4_ADDR_AND_MASK 要求主机字节序，不可调用 htonl
+            FWP_V4_ADDR_AND_MASK v4Mask = {};
             v4Mask.mask = (prefix == 0) ? 0U : (prefix == 32 ? 0xFFFFFFFFU : (~0U << (32 - prefix)));
             v4Mask.addr = items[i].addrHostOrder & v4Mask.mask;
 
@@ -558,7 +558,7 @@ __declspec(dllexport) DWORD __stdcall WfpBlockIpv6CidrBatch(const wchar_t* group
                 break;
             }
 
-            FWP_V6_ADDR_MASK v6Mask = {};
+            FWP_V6_ADDR_AND_MASK v6Mask = {};
             std::memcpy(v6Mask.addr, items[i].addr, 16);
             ZeroIpv6HostBits(v6Mask.addr, prefix);
             v6Mask.prefixLength = prefix;
