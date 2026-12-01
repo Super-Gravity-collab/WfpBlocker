@@ -1,7 +1,9 @@
 LIBRARY WfpBlocker
 EXPORTS
     WfpBlockExe
+    WfpBlockExeBatch
     WfpUnblockExe
+    WfpUnblockExeBatch
     WfpIsExeBlocked
     WfpBlockIpv4CidrBatch
     WfpBlockIpv6CidrBatch

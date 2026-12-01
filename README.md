@@ -16,14 +16,16 @@
 | 函数名 | 说明 |
 | --- | --- |
 | `WfpBlockExe(const wchar_t* exePath)` | 禁用指定 `.exe` 联网（自动放行 Loopback） |
+| `WfpBlockExeBatch(const wchar_t* const* exePaths, int count)` | 单次事务批量禁用多个 `.exe` 联网 |
 | `WfpUnblockExe(const wchar_t* exePath)` | 解除指定 `.exe` 的联网限制 |
-| `WfpIsExeBlocked(const wchar_t* exePath, int* isBlocked)` | 查询指定 `.exe` 是否已被禁用 |
+| `WfpUnblockExeBatch(const wchar_t* const* exePaths, int count)` | 单次事务批量解除多个 `.exe` 的联网限制 |
+| `WfpIsExeBlocked(const wchar_t* exePath, int* isBlocked)` | 查询指定 `.exe` 是否已被禁用（O(1) 确定性 Key 精确查询） |
 | `WfpBlockIpv4CidrBatch(const wchar_t* groupName, const WfpIpv4Cidr* items, int count)` | 按分组批量阻断 IPv4 / CIDR |
 | `WfpBlockIpv6CidrBatch(const wchar_t* groupName, const WfpIpv6Cidr* items, int count)` | 按分组批量阻断 IPv6 / CIDR |
 | `WfpClearGroupRules(const wchar_t* groupName)` | 按分组名清理规则 |
 | `WfpClearAllRules()` | 移除本工具创建的全部规则（含 SubLayer 与 Provider） |
 
-> 注：操作 WFP 规则通常需要**管理员权限**。所有函数返回 Win32 `DWORD` 状态码（`0` 表示 `ERROR_SUCCESS`）。
+> 注：操作 WFP 规则通常需要**管理员权限**。所有函数返回 Win32 `DWORD` 状态码（`0` 表示 `ERROR_SUCCESS`）。建议统一传入标准完整路径（例如 `Path.GetFullPath` / `Directory.GetFiles` 返回的路径），避免文件删除后因 8.3 短路径无法展开而匹配失败。
 
 ## GitHub Actions 自动编译
 
@@ -60,7 +62,17 @@ public static class WfpBlockerNative
     public static extern uint WfpBlockExe(string exePath);
 
     [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+    public static extern uint WfpBlockExeBatch(
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] exePaths,
+        int count);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
     public static extern uint WfpUnblockExe(string exePath);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+    public static extern uint WfpUnblockExeBatch(
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] exePaths,
+        int count);
 
     [DllImport(DllName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
     public static extern uint WfpIsExeBlocked(string exePath, out int isBlocked);
